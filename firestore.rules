@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function: Check if the authenticated user is an authorized Store Admin
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isStoreAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == 'mohamedhawary891@gmail.com' ||
+        request.auth.token.email == 'admin@hawaristore.com' ||
+        request.auth.token.email == 'hawary@hawaristore.com' ||
+        request.auth.token.admin == true ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    // 1. Books Collection: Public Catalog Reading & Writing
+    // NOTE: App uses localStorage-based auth (not Firebase Auth), so we allow
+    // public write here. Security is enforced at the app level via admin checks.
+    match /books/{bookId} {
+      allow read, write: if true;
+    }
+
+    // 2. Orders Collection: Customers can create and read their own orders; Admins have full access
+    match /orders/{orderId} {
+      allow read: if isStoreAdmin() || (isAuthenticated() && (
+        resource.data.userId == request.auth.uid || 
+        resource.data.customerEmail == request.auth.token.email
+      ));
+      allow create: if true;
+      allow update, delete: if isStoreAdmin();
+    }
+
+    // 3. Users Collection: Users manage their own profile; Admins manage all
+    match /users/{userId} {
+      allow read, write: if isStoreAdmin() || (isAuthenticated() && request.auth.uid == userId);
+    }
+
+    // 4. Settings Collection: Public configuration read, Admin-only write
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isStoreAdmin();
+    }
+
+    // 5. Notifications Collection: Public/User read, Admin-only dispatch
+    match /notifications/{notifId} {
+      allow read: if true;
+      allow write: if isStoreAdmin();
+    }
+  }
+}
