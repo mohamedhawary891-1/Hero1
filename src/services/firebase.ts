@@ -347,7 +347,7 @@ export async function signInStoreUser(email: string, password: string): Promise<
     purchasedBooks: existing.purchasedBooks || [],
     createdAt: existing.createdAt || new Date().toISOString(),
     isBlocked: existing.isBlocked || false,
-    notes: existing.notes
+    ...({existing.notes ? { notes: existing.notes } : {}})
   };
   await setDoc(profileRef, profile, { merge: true });
   return profile;
